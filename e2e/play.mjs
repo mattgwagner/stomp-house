@@ -37,6 +37,8 @@ try {
   await page.click('.hero[data-p="0"][data-h="sprout"]');
   await page.click('.hero[data-p="1"][data-h="mitts"]');
   ok(await page.locator('.hero[data-p="1"][data-h="sprout"]').isDisabled(), "P2 can't take P1's hero");
+  ok(await page.locator('.hero[data-p="0"]').count() === 6, "six heroes to pick from");
+  await page.click('.hero[data-p="1"][data-h="rex"]'); await page.click('.hero[data-p="1"][data-h="mitts"]');
   await shot(page, "02-pick");
   await page.click("#pickGo");
 
@@ -44,6 +46,7 @@ try {
   ok(await page.isVisible("#doorsScr"), "door picker shows");
   ok(!(await page.locator('.door[data-door="1"]').isDisabled()), "door 1 open");
   ok(await page.locator('.door[data-door="2"]').isDisabled(), "door 2 locked on a fresh save");
+  ok(await page.locator('.chap[data-chap="2"]').isDisabled(), "chapter 2 locked on a fresh save");
   await shot(page, "03-doors");
   await page.click('.door[data-door="1"]');
 
@@ -120,13 +123,73 @@ try {
   ok(await page.isVisible("#done"), "cleared screen shows");
   ok((await page.textContent("#doneTitle")).includes("Landlord"), "it's the final win screen");
   await shot(page, "12-win");
+  ok(await page.isVisible("#nextDoor"), "next door offered after the Landlord");
+  ok((await page.textContent("#doneSub")).includes("Chapter 2"), "the win screen says Chapter 2 is open");
   await page.click("#doneDoors");
-  ok(!(await page.locator('.door[data-door="4"]').isDisabled()) || true, "doors screen back");
-  await shot(page, "13-doors-after");
+  ok(!(await page.locator('.chap[data-chap="2"]').isDisabled()), "chapter 2 unlocked");
+  ok(await page.locator('.door[data-door="5"]').isVisible(), "doors screen opens on chapter 2");
+  await shot(page, "13-doors-ch2");
+  await page.click('.chap[data-chap="1"]');
+  ok(await page.locator('.door[data-door="1"]').isVisible() && !(await page.locator('.door[data-door="5"]').count()), "chapter 1 tab shows doors 1-4");
+  await page.click('.chap[data-chap="2"]');
+
+  step = "door 5 kitchen";
+  await page.click('.door[data-door="5"]');
+  await page.waitForTimeout(400);
+  ok(await F(page, () => __sh.G.def.name) === "The Kitchen", "door 5 is the Kitchen");
+  await hold(page, ["KeyD", "ArrowRight"], 1400);
+  const hops = await F(page, () => __sh.G.ents.filter(e => e.t === "hopjar" && e.awake).map(e => e.y));
+  ok(hops.length > 0, "a hopjar woke up");
+  // a hopjar lands under a player's feet: stomp it
+  const stomped = await F(page, () => {
+    const S = __sh, e = S.G.ents.find(e => e.t === "hopjar" && e.alive && e.awake), p = S.players[0];
+    S.G.cam = Math.max(0, e.x - 400); e.ground = true; e.vy = 0; e.y = 16 * 30 - e.h; e.hopIn = 5; p.x = e.x; p.inv = 2; p.y = e.y - 40; p.vy = 300; p.inv = 0; const n = p.stomps; S.sim(0.2); return p.stomps - n;
+  });
+  ok(stomped === 1, "stomping a hopjar counts");
+  await shot(page, "15-door5-kitchen");
+
+  step = "door 6 bedrooms";
+  await F(page, () => __sh.start(5, 2));
+  await F(page, () => { const P = __sh.players; P.forEach(p => { p.x = 60 * 30; p.y = 16 * 30 - 28; }); __sh.G.cam = 60 * 30 - 400; __sh.G.zoom.st = "idle"; __sh.G.zoom.t = 0.05; });
+  await page.waitForTimeout(700);
+  ok(await F(page, () => __sh.G.zoom.st) === "warn", "the Rush comes to the bedrooms");
+  await shot(page, "16-door6-bedrooms");
+
+  step = "door 7 rooftop";
+  await F(page, () => __sh.start(6, 2));
+  await F(page, () => { const P = __sh.players; P.forEach(p => { p.x = 60 * 30; p.y = 16 * 30 - 28; }); __sh.G.cam = 60 * 30 - 400; });
+  await page.waitForTimeout(600);
+  await shot(page, "17-door7-rooftop");
+
+  step = "door 8 return of the landlord";
+  await F(page, () => __sh.start(7, 2));
+  await page.waitForTimeout(1500);
+  await shot(page, "18-return-intro");
+  ok(await F(page, () => __sh.G.boss.max) === 10, "the rematch has more HP");
+  await F(page, () => { const B = __sh.G.boss; B.hp = 4; B.st = "float"; B.swoopIn = 0; B.slamNext = true; __sh.god = true; });
+  await page.waitForFunction(() => __sh.G.boss.st === "aim", null, { timeout: 3000 });
+  await page.waitForTimeout(900);
+  await shot(page, "19-return-aim");
+  await page.waitForFunction(() => __sh.G.boss.st === "stun", null, { timeout: 3000 });
+  ok(await F(page, () => __sh.G.shots.filter(s => s.t === "wave").length) === 2, "the slam sends two shockwaves");
+  await page.waitForTimeout(250);
+  await shot(page, "20-return-slam");
+  await F(page, () => { __sh.god = false; const B = __sh.G.boss; B.hp = 1; B.inv = 0; B.st = "stun"; B.t = 0; __sh.G.shots = []; const p = __sh.players[0]; p.x = B.x + B.w / 2; p.y = B.y - 20; p.vy = 300; p.st = "play"; });
+  await page.waitForFunction(() => __sh.G.doorOpen, null, { timeout: 3000 });
+  await F(page, () => { const p = __sh.players[0]; p.x = 15 * 30 + 15; p.y = 16 * 30 - 28; });
+  await page.waitForFunction(() => __sh.mode === "done", null, { timeout: 3000 });
+  ok((await page.textContent("#doneTitle")).includes("Return of the Landlord"), "the final win screen");
+  ok(!(await page.isVisible("#nextDoor")), "no next door after the last one");
+  await shot(page, "21-return-win");
   await page.close();
 
   step = "1366x768";
   const small = await open({ width: 1366, height: 768 });
+  await small.click("#two");
+  const pickBox = await small.locator("#pickGo").boundingBox();
+  ok(pickBox && pickBox.y + pickBox.height <= 768, "2-player hero pick fits at 1366x768");
+  await shot(small, "14-small-pick");
+  await small.click("#pickBack");
   await small.click("#one");
   await small.click("#pickGo");
   await small.click('.door[data-door="1"]');
@@ -138,7 +201,7 @@ try {
   if (errors.length) throw new Error("page errors:\n" + errors.join("\n"));
   console.log("play: all good");
 } catch (e) {
-  console.error(e.message);
+  console.error(`[${step}] ${e.message}`);
   if (errors.length) console.error(errors.join("\n"));
   await browser.close();
   process.exit(1);

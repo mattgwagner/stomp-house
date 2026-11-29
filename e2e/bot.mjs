@@ -1,5 +1,5 @@
 // Reachability bot: a dumb runner (hold right, jump at walls, ledges and baddies) must reach the exit of every
-// side-scrolling door, with baddies unable to hurt it (pits still count). Then the Attic: the Landlord takes six
+// side-scrolling door (Chapters 1 and 2), with baddies unable to hurt it (pits still count). Then the Attic: the Landlord takes six
 // hits and the exit opens. Usage: node e2e/bot.mjs
 import { launch, pageUrl } from "./pw.mjs";
 const browser = await launch();
@@ -10,7 +10,7 @@ await page.goto(pageUrl("?test"));
 await page.waitForFunction(() => window.__sh);
 let failed = false;
 
-for (const li of [0, 1, 2]) {
+for (const li of [0, 1, 2, 4, 5, 6]) {
   const r = await page.evaluate(li => {
     const S = window.__sh; S.god = true; S.start(li, 1);
     const T = 30, p = S.players[0];
@@ -39,14 +39,16 @@ for (const li of [0, 1, 2]) {
   console.log(`${ok ? "ok  " : "FAIL"} door ${li + 1}: finished=${r.done} in ${r.t}s sim, pit falls ${r.falls}, furthest tile ${r.maxTile}/${r.w}`);
 }
 
-// the Attic
-const boss = await page.evaluate(() => {
-  const S = window.__sh; S.god = true; S.start(3, 2);
+// the two boss fights: the Attic, and the Return of the Landlord (which also slams and stuns)
+for (const li of [3, 7]) {
+const boss = await page.evaluate(li => {
+  const S = window.__sh; S.god = true; S.start(li, 2);
   S.sim(4);
-  let hits = 0, guard = 0;
+  let hits = 0, guard = 0, slams = 0;
   while (S.G.boss.st !== "dead" && guard++ < 200) {
-    // wait for a swoop, then drop a player onto the hat
-    let w = 0; while (S.G.boss.st !== "sweep" && w++ < 1200) S.sim(1 / 60);
+    // wait for a swoop (or a slam stun), then drop a player onto the hat
+    let w = 0; while (S.G.boss.st !== "sweep" && S.G.boss.st !== "stun" && w++ < 1200) S.sim(1 / 60);
+    if (S.G.boss.st === "stun") slams++;
     const B = S.G.boss, p = S.players[0];
     p.x = B.x + B.w / 2 - 10; p.y = B.y - 40; p.vy = 300; p.st = "play";
     const hp = B.hp; S.sim(0.2);
@@ -55,10 +57,12 @@ const boss = await page.evaluate(() => {
   }
   const doorOpen = S.G.doorOpen;
   const p = S.players[0]; p.x = 15 * 30 + 10; p.y = 16 * 30 - 28; p.vy = 0; S.sim(0.1);
-  return { dead: S.G.boss.st === "dead", hits, doorOpen, done: S.G.finished };
-});
-console.log(`${boss.dead && boss.done ? "ok  " : "FAIL"} attic: landlord beaten=${boss.dead} with ${boss.hits} stomps, exit open=${boss.doorOpen}, finished=${boss.done}`);
-if (!boss.dead || !boss.done) failed = true;
+  return { dead: S.G.boss.st === "dead", hits, slams, doorOpen, done: S.G.finished, ret: S.G.boss.ret };
+}, li);
+const good = boss.dead && boss.done && (!boss.ret || boss.slams > 0);
+console.log(`${good ? "ok  " : "FAIL"} door ${li + 1}: ${boss.ret ? "return of the landlord" : "landlord"} beaten=${boss.dead} with ${boss.hits} stomps (${boss.slams} after a slam), exit open=${boss.doorOpen}, finished=${boss.done}`);
+if (!good) failed = true;
+}
 if (errors.length) { console.log("page errors:\n" + errors.join("\n")); failed = true; }
 await browser.close();
 process.exit(failed ? 1 : 0);
