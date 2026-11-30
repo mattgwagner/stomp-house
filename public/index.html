@@ -25,8 +25,8 @@ button:disabled { opacity:.35; cursor:default; transform:none; }
 .row { display:flex; gap:18px; flex-wrap:wrap; justify-content:center; align-items:flex-start; }
 .panel { background:var(--card); border-radius:22px; padding:16px 22px 18px; display:flex; flex-direction:column; gap:12px; }
 .panel h3 { margin:0; font-size:26px; }
-.heroes { display:grid; grid-template-columns:repeat(6,104px); gap:10px; justify-content:center; }
-#pickPanels.two .heroes { grid-template-columns:repeat(3,104px); }
+.heroes { display:grid; grid-template-columns:repeat(7,104px); gap:10px; justify-content:center; }
+#pickPanels.two .heroes { grid-template-columns:repeat(4,104px); }
 .hero { background:#2e2160; border:4px solid transparent; border-radius:16px; padding:6px 4px 8px; cursor:pointer;
   width:104px; box-shadow:none; color:#fff; font-size:18px; display:flex; flex-direction:column; align-items:center; gap:2px; }
 .hero:active { transform:none; box-shadow:none; }
@@ -135,6 +135,7 @@ const SAVE_KEY = TEST ? "stomphouse.test" : "stomphouse.v1";
 let save = { open: 1, cleared: [] };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (s && s.open) save = s; } catch {}
 if (save.cleared.includes(3)) save.open = Math.max(save.open, 5); // beat the Landlord before Chapter 2 existed
+if (save.cleared.includes(7)) save.open = Math.max(save.open, 9); // beat the rematch before Chapter 3 existed
 function store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
 
 // ---------------------------------------------------------------- sound
@@ -174,6 +175,9 @@ const SFX = {
   brk: () => noise(0.25, 0.25, 0, 1.5),
   cp: () => [392, 523, 659].forEach((f, i) => tone(f, 0.15, "triangle", 0.12, 1, i * 0.08)),
   door: () => { tone(110, 0.25, "sawtooth", 0.05, 1.4); },
+  key: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.14, "triangle", 0.12, 1, i * 0.07)),
+  hiss: () => { noise(0.9, 0.22, 0, 4); tone(1800, 0.6, "sine", 0.02, 0.6); },
+  ember: () => { noise(0.15, 0.12, 0, 2); tone(160, 0.2, "sawtooth", 0.05, 0.5); },
   throw: () => tone(700, 0.12, "square", 0.05, 0.5),
   rumble: () => { for (let i = 0; i < 6; i++) noise(0.5, 0.18, i * 0.45, 0.25); tone(55, 2.8, "sawtooth", 0.06, 0.8); },
   whoosh: () => { noise(1.2, 0.35, 0, 2); tone(220, 1.1, "sawtooth", 0.07, 0.25); },
@@ -199,6 +203,14 @@ const SONGS = {
     mel: [15, null, null, 14, null, null, 12, null, null, null, 19, null, 18, null, null, null, 15, null, 17, null, 18, null, 17, null, 15, null, null, null, null, null, null, null] },
   roof: { bpm: 126, root: 110, bass: [0, null, 0, 12, 5, null, 5, 17, 3, null, 3, 15, 7, null, 7, 19],
     mel: [12, null, 15, null, 17, 19, null, 17, 15, null, 12, null, 10, null, 12, null, 15, null, 19, null, 22, null, 20, 19, 17, null, 15, null, 17, null, null, null] },
+  garage: { bpm: 124, root: 98, bass: [0, null, 0, 7, null, 7, 5, null, 0, null, 0, 7, null, 10, 7, null],
+    mel: [12, null, 12, 15, null, 17, null, 15, 12, null, 10, null, 12, null, null, null, 19, null, 17, null, 15, null, 17, 15, 12, null, 10, null, 7, null, null, null] },
+  lib: { bpm: 92, root: 87.3, bass: [0, null, null, null, 5, null, null, null, 3, null, null, null, 7, null, 6, null],
+    mel: [15, null, null, 12, null, null, 14, null, null, null, 20, null, 19, null, null, null, 15, null, 17, null, 15, null, 14, null, 12, null, null, null, null, null, null, null] },
+  green: { bpm: 116, root: 110, bass: [0, null, 7, null, 9, null, 7, null, 5, null, 12, null, 7, null, 4, null],
+    mel: [16, null, 19, 21, null, 19, 16, null, 14, null, 16, null, 12, null, null, null, 16, null, 19, null, 24, null, 21, 19, 16, null, 14, null, 16, null, null, null] },
+  boss3: { bpm: 156, root: 82.4, bass: [0, 0, 12, 0, 3, 3, 15, 3, 5, 5, 17, 5, 6, 6, 7, 10],
+    mel: [12, null, 15, 17, 18, null, 17, 15, 12, null, 10, null, 12, null, 24, null, 15, null, 17, 18, 22, null, 18, null, 17, 18, 17, 15, 12, null, 10, null] },
   boss2: { bpm: 164, root: 98, bass: [0, 0, 12, 0, 1, 1, 13, 1, 0, 0, 12, 0, 6, 7, 6, 3],
     mel: [12, null, 13, 12, 18, null, 17, null, 15, null, 13, null, 12, null, 24, null, 12, null, 13, 12, 19, null, 18, null, 17, 18, 17, 15, 13, null, 12, null] },
 };
@@ -224,6 +236,7 @@ const HEROES = [
   { id: "moxie", name: "Moxie", c: "#c07bff", d: "#7440c0", acc: "beanie" },
   { id: "rex", name: "Rex", c: "#ff5a5a", d: "#a82a2a", acc: "spikes" },
   { id: "pip", name: "Pip", c: "#ffd23f", d: "#b88a00", acc: "prop" },
+  { id: "gizmo", name: "Gizmo", c: "#3fd9c4", d: "#1a8a7c", acc: "goggles" },
 ];
 function ell(c, x, y, rx, ry, rot = 0) { c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); }
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
@@ -265,6 +278,9 @@ function drawHero(c, h, face, t, o = {}) {
     const sp = Math.cos(t * 22) * 11;
     c.fillStyle = "#4aa8ff"; ell(c, 0, -37, Math.abs(sp) + 1, 2.2); c.fill();
     c.fillStyle = "#ff5a5a"; ell(c, 0, -37, 2, 2); c.fill();
+  } else if (h.acc === "goggles") {
+    c.fillStyle = "#3a3a44"; c.fillRect(-11, -29, 22, 4);
+    for (const gx of [-5, 5]) { c.fillStyle = "#6a5a44"; ell(c, gx, -29, 5.5, 5); c.fill(); c.fillStyle = "#9ff3ff"; ell(c, gx, -29, 3.6, 3.2); c.fill(); c.fillStyle = "rgba(255,255,255,.8)"; ell(c, gx - 1.2, -30.2, 1.2, 1); c.fill(); }
   }
   // eyes
   const ex = face * 2;
@@ -438,8 +454,78 @@ const LEVELS = [
     put(g, 6, 8, "L"); put(g, 25, 8, "L");
     return { g, E, start: 4 };
   } },
+  // ---------------- Chapter 3: the exits are locked until someone grabs the key
+  { name: "The Garage", theme: "garage", key: true, build() {
+    const w = 192, g = mk(w), E = [];
+    fill(g, 0, w - 1, 16, 17, "#");
+    for (const [a, b] of [[28, 30], [52, 55], [100, 102], [124, 127], [160, 162]]) fill(g, a, b, 16, 17, ".");
+    row(g, 12, 12, "?L?"); fill(g, 20, 21, 14, 15, "S"); fill(g, 40, 41, 13, 15, "S"); row(g, 44, 11, "B?B");
+    // the tool shelves: climb the boxes, the key sits up top
+    for (let i = 0; i < 4; i++) fill(g, 66 + i, 66 + i, 15 - i, 15, "S");
+    fill(g, 70, 79, 12, 12, "=");
+    for (let i = 0; i < 3; i++) fill(g, 82 + i, 82 + i, 13 + i, 15, "S");
+    row(g, 90, 11, "?B?"); fill(g, 108, 112, 12, 12, "="); fill(g, 114, 117, 9, 9, "=");
+    fill(g, 132, 134, 15, 15, "^"); row(g, 140, 12, "B?LB");
+    for (let i = 0; i < 5; i++) fill(g, 168 + i, 168 + i, 15 - i, 15, "S");
+    exitDoor(g, 184);
+    E.push({ t: "sign", tx: 5, text: "The exit is LOCKED! Find the key on the way." });
+    E.push({ t: "key", tx: 76, ty: 11 });
+    candyLine(E, 12, 14, 11); candyArc(E, 27, 5, 13); candyLine(E, 44, 46, 10); candyArc(E, 51, 6, 13); candyLine(E, 70, 74, 11);
+    candyLine(E, 90, 92, 10); candyArc(E, 99, 5, 13); candyLine(E, 108, 112, 11); candyLine(E, 114, 117, 8); candyArc(E, 123, 6, 13); candyArc(E, 159, 5, 13); candyLine(E, 171, 173, 9);
+    for (const x of [24, 36, 48, 60, 88, 96, 120, 136, 150, 178]) E.push({ t: "gourd", tx: x });
+    for (const x of [34, 86, 106, 146, 156]) E.push({ t: "hopjar", tx: x });
+    E.push({ t: "bat", tx: 58, ty: 8 }, { t: "bat", tx: 130, ty: 9 });
+    E.push({ t: "cp", tx: 96 });
+    return { g, E, start: 3 };
+  } },
+  { name: "The Library", theme: "lib", zoomer: 2, key: true, build() {
+    const w = 204, g = mk(w), E = [];
+    fill(g, 0, w - 1, 0, 1, "#"); fill(g, 0, w - 1, 16, 17, "#");
+    for (const [a, b] of [[46, 48], [110, 112], [152, 155]]) fill(g, a, b, 16, 17, ".");
+    for (const x of [12, 25, 38, 52, 64, 77, 90, 103, 116, 130, 144, 158, 170, 184]) closet(g, x);
+    for (const x of [20, 33, 58, 72, 84, 97, 122, 137, 164, 178]) fill(g, x, x + 2, 13, 13, "=");
+    for (const x of [30, 61, 94, 126, 167]) fill(g, x, x + 1, 13, 15, "S");
+    row(g, 16, 11, "?L?"); row(g, 68, 11, "?B?"); put(g, 100, 11, "L"); row(g, 148, 11, "??"); put(g, 180, 11, "L");
+    E.push({ t: "sign", tx: 5, text: "Something's flapping in here... HIDE in a cupboard! (press down)" });
+    E.push({ t: "key", tx: 139, ty: 12 });
+    candyLine(E, 20, 22, 12); candyLine(E, 33, 35, 12); candyArc(E, 45, 5, 13); candyLine(E, 58, 60, 12); candyLine(E, 72, 74, 12);
+    candyLine(E, 84, 86, 12); candyArc(E, 109, 5, 13); candyLine(E, 122, 124, 12); candyArc(E, 151, 6, 13); candyLine(E, 164, 166, 12); candyLine(E, 192, 196, 14);
+    for (const x of [27, 42, 56, 80, 92, 118, 133, 162, 176, 190]) E.push({ t: "gourd", tx: x });
+    for (const x of [36, 70, 88, 124, 146, 174]) E.push({ t: "spider", tx: x, ty: 2, len: 9 });
+    E.push({ t: "cp", tx: 101 });
+    exitDoor(g, 198);
+    return { g, E, start: 3 };
+  } },
+  { name: "The Greenhouse", theme: "green", key: true, build() {
+    const w = 196, g = mk(w), E = [];
+    fill(g, 0, w - 1, 16, 17, "#");
+    for (const [a, b] of [[26, 29], [56, 58], [86, 89], [118, 121], [150, 152]]) fill(g, a, b, 16, 17, ".");
+    row(g, 12, 12, "?L?"); fill(g, 20, 21, 14, 15, "S"); fill(g, 37, 39, 15, 15, "^"); fill(g, 35, 41, 12, 12, "=");
+    fill(g, 46, 47, 13, 15, "S"); row(g, 62, 11, "B?B"); fill(g, 70, 74, 12, 12, "="); fill(g, 76, 80, 9, 9, "=");
+    fill(g, 96, 98, 15, 15, "^"); row(g, 104, 12, "?L?"); fill(g, 110, 111, 14, 15, "S");
+    fill(g, 131, 133, 15, 15, "^"); fill(g, 129, 135, 12, 12, "="); row(g, 142, 11, "?B?");
+    for (let i = 0; i < 4; i++) fill(g, 168 + i, 168 + i, 15 - i, 15, "S");
+    exitDoor(g, 186);
+    E.push({ t: "sign", tx: 5, text: "Watch the thorns! The key is hanging up high somewhere..." });
+    E.push({ t: "key", tx: 119, ty: 12 });
+    candyLine(E, 12, 14, 11); candyArc(E, 25, 6, 13); candyLine(E, 35, 41, 11); candyArc(E, 55, 5, 13); candyLine(E, 70, 74, 11);
+    candyLine(E, 76, 80, 8); candyArc(E, 85, 6, 13); candyLine(E, 104, 106, 11); candyLine(E, 129, 135, 11); candyArc(E, 149, 5, 13); candyLine(E, 170, 172, 10);
+    for (const x of [16, 32, 50, 66, 92, 102, 126, 140, 158, 178]) E.push({ t: "gourd", tx: x });
+    for (const x of [44, 82, 114, 146, 164]) E.push({ t: "hopjar", tx: x });
+    for (const [x, y] of [[38, 8], [72, 7], [100, 9], [132, 8], [160, 9]]) E.push({ t: "bat", tx: x, ty: y });
+    E.push({ t: "cp", tx: 94 });
+    return { g, E, start: 3 };
+  } },
+  { name: "The Boiler Room", theme: "boiler", boss: true, kind: "boiler", refill: true, build() {
+    const w = 32, g = mk(w), E = [];
+    fill(g, 0, 0, 0, 17, "S"); fill(g, w - 1, w - 1, 0, 17, "S"); fill(g, 0, w - 1, 16, 17, "#");
+    fill(g, 3, 7, 12, 12, "="); fill(g, 24, 28, 12, 12, "="); fill(g, 13, 18, 8, 8, "=");
+    put(g, 5, 8, "L"); put(g, 26, 8, "L");
+    return { g, E, start: 4 };
+  } },
 ];
-const CHAPTERS = [{ name: "Chapter 1", doors: [0, 1, 2, 3] }, { name: "Chapter 2", doors: [4, 5, 6, 7] }];
+const CHAPTERS = [{ name: "Chapter 1", doors: [0, 1, 2, 3] }, { name: "Chapter 2", doors: [4, 5, 6, 7] }, { name: "Chapter 3", doors: [8, 9, 10, 11] }];
+const chapterOf = li => CHAPTERS.findIndex(C => C.doors.includes(li));
 
 // ---------------------------------------------------------------- input
 const KEYS = new Set(), HIT = new Set(); // HIT: pressed since the last step, so a quick tap is never missed
@@ -495,14 +581,16 @@ function makePlayer(i) {
 function startLevel(li) {
   const def = LEVELS[li], b = def.build();
   G = { li, def, grid: b.g.map(r => r.slice()), w: b.g[0].length, ents: [], items: [], balls: [], parts: [], bumps: new Map(),
-    cam: 0, shake: 0, t: 0, cp: b.start, banner: 3, refills: [], boss: null, doorOpen: !def.boss, finished: false,
+    cam: 0, shake: 0, t: 0, cp: b.start, banner: 3, refills: [], boss: null, doorOpen: !def.boss && !def.key, finished: false,
+    hasKey: false, lockMsg: 0, keyMsg: 0,
     zoom: { st: "idle", t: 7, x: -999 }, signs: [], shots: [] };
   for (const e of b.E) addEnt(e);
   players = [];
   for (let i = 0; i < NPLAYERS; i++) { const p = makePlayer(i); players.push(p); placeAt(p, b.start + i * 1.2); }
-  if (def.boss) { const hp = def.ret ? 10 : 6; G.boss = { x: 16 * T - 55, y: -160, w: 110, h: 112, hp, max: hp, st: "intro", t: 0, inv: 0, swoopIn: 5, spawnIn: 3, vx: 0, face: 1, ret: !!def.ret, keyIn: 3, slamNext: true, p2: 0 }; }
+  if (def.kind === "boiler") G.boss = { kind: "boiler", x: 22 * T, y: -200, w: 120, h: 110, hp: 10, max: 10, st: "intro", t: 0, inv: 0, vx: 0, vy: 0, face: -1, emberIn: 2, hopIn: 5, hops: 0, lid: 0 };
+  else if (def.boss) { const hp = def.ret ? 10 : 6; G.boss = { x: 16 * T - 55, y: -160, w: 110, h: 112, hp, max: hp, st: "intro", t: 0, inv: 0, swoopIn: 5, spawnIn: 3, vx: 0, face: 1, ret: !!def.ret, keyIn: 3, slamNext: true, p2: 0 }; }
   G.cam = 0;
-  playSong(def.ret ? "boss2" : def.theme);
+  playSong(def.kind === "boiler" ? "boss3" : def.ret ? "boss2" : def.theme);
   mode = "play";
   showOnly(null);
   $("hudBtns").hidden = false;
@@ -515,6 +603,7 @@ function addEnt(e) {
   if (e.t === "candy") { G.items.push({ t: "candy", x: e.tx * T + 8, y: e.ty * T + 6, w: 14, h: 18, ph: Math.random() * 6 }); return; }
   if (e.t === "sign") { G.signs.push({ x: e.tx * T, text: e.text }); return; }
   if (e.t === "cp") { G.items.push({ t: "cp", x: e.tx * T, y: groundRow(e.tx) * T - 70, w: 20, h: 70, tx: e.tx, lit: false }); return; }
+  if (e.t === "key") { G.items.push({ t: "key", x: e.tx * T + 3, y: e.ty * T + 4, w: 24, h: 22 }); return; }
   if (e.t === "tinker") { G.items.push({ t: "tinker", x: e.tx * T, y: 16 * T - 96, w: 70, h: 96, sing: 0 }); return; }
   const n = { t: e.t, alive: true, dead: 0, awake: false, ph: Math.random() * 6 };
   if (e.t === "gourd" || e.t === "dust") {
@@ -659,7 +748,7 @@ function stepPlayer(p, dt, inp) {
   if (G.doorOpen && !G.finished) {
     const dx = Math.floor((p.x + p.w / 2) / T), dy = Math.floor((p.y + p.h - 4) / T);
     if (tileAt(dx, dy) === "D") finishLevel(p);
-  }
+  } else if (G.def.key && !G.hasKey && tileAt(Math.floor((p.x + p.w / 2) / T), Math.floor((p.y + p.h - 4) / T)) === "D") G.lockMsg = 0.6;
   if (p.y > H + 40) hurt(p, true);
 }
 
@@ -742,6 +831,11 @@ function collide(dt) {
       const r = moveBody(it, dt); if (r.wall) it.vx = -it.vx || 75;
       if (it.y > H) it.got = true;
       for (const p of players) if (p.st === "play" && over(p, it)) { it.got = true; p.lantern = true; sfx("power"); burst(it.x + 10, it.y + 10, "#ffd75a", 14, 220, 0.6, 4); break; }
+    } else if (it.t === "key" && !it.got) {
+      for (const p of players) if (p.st === "play" && over(p, it)) {
+        it.got = true; G.hasKey = true; G.doorOpen = true; G.keyMsg = 2.5; sfx("key");
+        burst(it.x + 12, it.y + 10, "#ffd75a", 18, 240, 0.7, 4); break;
+      }
     } else if (it.t === "cp" && !it.lit) {
       if (players.some(p => p.st === "play" && p.x + p.w > it.x)) { it.lit = true; G.cp = it.tx; sfx("cp"); burst(it.x + 10, it.y + 8, "#ffe9a0", 16, 200, 0.7, 4); }
     }
@@ -756,11 +850,11 @@ function stepZoomer(dt) {
     if (z.t <= 0) { z.st = "warn"; z.t = 3.4; sfx("rumble"); }
   } else if (z.st === "warn") {
     z.t -= dt; G.shake = Math.max(G.shake, 2);
-    if (z.t <= 0) { z.st = "go"; z.x = G.cam - 260; sfx("whoosh"); }
+    if (z.t <= 0) { z.st = "go"; z.dir = G.def.zoomer === 2 ? -1 : 1; z.x = z.dir > 0 ? G.cam - 260 : G.cam + W + 260; sfx("whoosh"); }
   } else if (z.st === "go") {
-    z.x += 980 * dt; G.shake = Math.max(G.shake, 6);
+    z.x += 980 * z.dir * dt; G.shake = Math.max(G.shake, 6);
     for (const p of players) if (p.st === "play" && p.x + p.w > z.x - 80 && p.x < z.x + 80) hurt(p, false);
-    if (z.x > G.cam + W + 280) { z.st = "idle"; z.t = rand(13, 19); }
+    if (z.dir > 0 ? z.x > G.cam + W + 280 : z.x < G.cam - 280) { z.st = "idle"; z.t = rand(13, 19); }
   }
 }
 
@@ -775,11 +869,59 @@ function hitBoss(dmg, p) {
     exitDoor(G.grid, 15); G.doorOpen = true;
     G.ents.forEach(e => { if (e.alive) killEnt(e, null, true); });
     G.shots = [];
-  } else if (B.st === "sweep" || B.st === "dive" || B.st === "stun") { B.st = "rise"; B.t = 0; }
-  if (B.ret && B.hp > 0 && B.hp <= B.max / 2 && !B.p2seen) { B.p2seen = true; B.p2 = 4; } // second phase: show the slam hint
+  } else if (B.kind === "boiler") { if (B.st === "open" && dmg > 1) { B.st = "walk"; B.t = 0; B.hopIn = rand(3.5, 5); } }
+  else if (B.st === "sweep" || B.st === "dive" || B.st === "stun") { B.st = "rise"; B.t = 0; }
+  if ((B.ret || B.kind === "boiler") && B.hp > 0 && B.hp <= B.max / 2 && !B.p2seen) { B.p2seen = true; B.p2 = 4; } // second phase: show the hint
+}
+// the Big Boiler: walks the floor spitting embers, hops (shockwaves), then overheats and its lid pops open
+function stepBoiler(dt) {
+  const B = G.boss, low = 16 * T - B.h, minX = T + 6, maxX = 31 * T - B.w - 6, hard = B.hp <= B.max / 2;
+  B.t += dt; B.inv = Math.max(0, B.inv - dt); B.p2 = Math.max(0, B.p2 - dt);
+  const toward = () => { const p = nearestPlayer(B.x + B.w / 2); if (p) B.face = p.x + 10 > B.x + B.w / 2 ? 1 : -1; };
+  if (B.st === "dead") { B.y -= 90 * dt; B.x += Math.sin(B.t * 6) * 2; return; }
+  if (B.st === "intro") {
+    if (B.y < low) { B.vy += GRAV * dt; B.y = Math.min(low, B.y + B.vy * dt); if (B.y >= low) { G.shake = 12; sfx("boss"); burst(B.x + B.w / 2, 16 * T - 4, "#a09090", 20, 300, 0.6, 5); } }
+    if (B.t > 2.6) { B.st = "walk"; B.t = 0; sfx("boss"); }
+    return;
+  }
+  if (B.st === "walk") {
+    toward(); B.x = clamp(B.x + B.face * (hard ? 95 : 70) * dt, minX, maxX);
+    B.emberIn -= dt; B.hopIn -= dt;
+    if (B.emberIn <= 0) {
+      B.emberIn = hard ? 2.0 : 2.8; sfx("ember");
+      const n = hard ? 3 : 2, sx = B.x + B.w / 2 + B.face * 30;
+      for (let i = 0; i < n; i++) G.shots.push({ t: "ember", x: sx - 8, y: B.y + 4, w: 16, h: 16, vx: B.face * (90 + i * 110), vy: -560 + i * 60, b: 0 });
+    }
+    if (B.hopIn <= 0) { B.st = "crouch"; B.t = 0; }
+  } else if (B.st === "crouch") {
+    if (B.t > 0.5) { toward(); B.st = "hop"; B.t = 0; B.vy = -720; B.vx = B.face * 160; sfx("jump"); }
+  } else if (B.st === "hop") {
+    B.vy += GRAV * dt; B.y += B.vy * dt; B.x = clamp(B.x + B.vx * dt, minX, maxX);
+    if (B.y >= low && B.vy > 0) {
+      B.y = low; B.vy = 0; G.shake = 12; sfx("boss"); noise(0.5, 0.3, 0, 0.5); B.hops++;
+      for (const d of [-1, 1]) G.shots.push({ t: "wave", x: B.x + B.w / 2 - 16 + d * 56, y: 16 * T - 30, w: 32, h: 30, vx: d * 330 });
+      burst(B.x + B.w / 2, 16 * T - 4, "#cfc6ea", 20, 300, 0.6, 5);
+      if (hard && B.hops % 2) { B.st = "crouch"; B.t = -0.3; } else { B.st = "vent"; B.t = 0; sfx("hiss"); }
+    }
+  } else if (B.st === "vent") {
+    G.shake = Math.max(G.shake, 1.5);
+    if (Math.random() < dt * 30) G.parts.push({ x: B.x + B.w / 2 + rand(-14, 14), y: B.y - 6, vx: rand(-40, 40), vy: -260, life: 0.7, max: 0.7, col: "#e8e8f0", size: 9 });
+    if (B.t > 1.0) { B.st = "open"; B.t = 0; B.lid = 1; sfx("pop"); }
+  } else if (B.st === "open") {
+    if (B.t > 2.4) { B.st = "walk"; B.t = 0; B.hopIn = rand(4, 6); }
+  }
+  B.lid = B.st === "open" ? Math.min(1, B.lid + dt * 6) : Math.max(0, B.lid - dt * 6);
+  for (const p of players) {
+    if (p.st !== "play" || !over(p, B)) continue;
+    if (p.vy > 0 && p.pb <= B.y + 34) {
+      if (B.st === "open" && B.inv <= 0) { p.vy = -680; hitBoss(2, p); }
+      else { p.vy = -560; sfx("boing"); }
+    } else if (B.inv <= 0 && B.st !== "open") hurt(p, false);
+  }
 }
 function stepBoss(dt) {
   const B = G.boss; if (!B) return;
+  if (B.kind === "boiler") return stepBoiler(dt);
   B.t += dt; B.inv = Math.max(0, B.inv - dt); B.p2 = Math.max(0, B.p2 - dt);
   const top = 95, low = 16 * T - B.h - 2, minX = T + 6, maxX = 31 * T - B.w - 6;
   if (B.st === "intro") {
@@ -853,11 +995,15 @@ function stepShots(dt) {
     if (s.t === "key") {
       s.vy = Math.min(s.vy + 900 * dt, 700); s.x += s.vx * dt; s.y += s.vy * dt; s.spin += dt * 12;
       if (s.y + s.h >= 16 * T || s.x < T || s.x > (G.w - 1) * T) { s.gone = true; sfx("bump"); burst(s.x + 8, s.y + 8, "#e9c46a", 6, 120, 0.3, 3); }
+    } else if (s.t === "ember") {
+      s.vy = Math.min(s.vy + 1400 * dt, 800); s.x += s.vx * dt; s.y += s.vy * dt;
+      if (s.y + s.h >= 16 * T && s.vy > 0) { s.y = 16 * T - s.h; s.vy *= -0.5; if (++s.b > 1) s.gone = true; }
+      if (s.x < T || s.x > (G.w - 1) * T - s.w) s.gone = true;
     } else if (s.t === "wave") {
       s.x += s.vx * dt;
       if (s.x < T - 10 || s.x > (G.w - 1) * T - 16) s.gone = true;
     }
-    for (const p of players) if (!s.gone && p.st === "play" && over(p, s)) { hurt(p, false); if (s.t === "key") s.gone = true; }
+    for (const p of players) if (!s.gone && p.st === "play" && over(p, s)) { hurt(p, false); if (s.t !== "wave") s.gone = true; }
   }
   G.shots = G.shots.filter(s => !s.gone);
 }
@@ -870,7 +1016,7 @@ function finishLevel(p) {
 }
 
 function step(dt) {
-  G.t += dt; G.banner -= dt; G.shake = Math.max(0, G.shake - dt * 20);
+  G.t += dt; G.banner -= dt; G.shake = Math.max(0, G.shake - dt * 20); G.lockMsg -= dt; G.keyMsg -= dt;
   for (const [k, v] of G.bumps) { if (v - dt <= 0) G.bumps.delete(k); else G.bumps.set(k, v - dt); }
   for (const r of G.refills) { r.t -= dt; if (r.t <= 0 && G.grid[r.ty][r.tx] === "u") { G.grid[r.ty][r.tx] = "L"; burst(r.tx * T + 15, r.ty * T + 15, "#ffd75a", 8, 120, 0.4, 3); } }
   G.refills = G.refills.filter(r => r.t > 0);
@@ -908,6 +1054,10 @@ const THEMES = {
   kitchen: { sky: ["#16302e", "#1f3d3a", "#122523"], ground: "#2e2a2e", top: "#e8e2d0", block: "#a86a3a" },
   bed: { sky: ["#1a1f44", "#232a5a", "#141838"], ground: "#3e2440", top: "#8a4a8a", block: "#3a6ab0" },
   roof: { sky: ["#070b26", "#1d2160", "#3a2a6a"], ground: "#4a2430", top: "#7a3a48", block: "#8a3a2a" },
+  garage: { sky: ["#1a1c22", "#24282f", "#15171c"], ground: "#4a4c52", top: "#7c7f88", block: "#a0703a" },
+  lib: { sky: ["#2a1810", "#36200f", "#1e120a"], ground: "#4a2a18", top: "#7a4a2a", block: "#5a3418" },
+  green: { sky: ["#0b2a20", "#12402e", "#0a2018"], ground: "#3e2c1c", top: "#4fa04a", block: "#b0603a" },
+  boiler: { sky: ["#2a0e08", "#3e1a10", "#1a0804"], ground: "#3a3236", top: "#6a5a5a", block: "#7a3a2a" },
 };
 function drawBackground(c, th) {
   const P = THEMES[th], cam = G.cam;
@@ -1012,6 +1162,71 @@ function drawBackground(c, th) {
       c.fillStyle = "#141236"; c.fillRect(x, 420 - hh, 74, hh + 60); c.beginPath(); c.moveTo(x - 6, 422 - hh); c.lineTo(x + 37, 390 - hh); c.lineTo(x + 80, 422 - hh); c.fill();
       c.fillStyle = "#ffd75a"; if ((i * 7) % 3) c.fillRect(x + 14, 440 - hh, 12, 14); if ((i * 5) % 4) c.fillRect(x + 46, 460 - hh, 12, 14);
     }
+  } else if (th === "garage") {
+    // pegboard wall, a big roll-up door and an old car under a sheet
+    c.fillStyle = "rgba(0,0,0,.18)";
+    const off = (cam * 0.5) % 24;
+    for (let y = 60; y < 360; y += 24) for (let x = -off; x < W; x += 24) c.fillRect(x, y, 3, 3);
+    const k = cam * 0.4, sp = 560;
+    for (let i = Math.floor(k / sp) - 1; i < Math.floor(k / sp) + 3; i++) {
+      const x = i * sp - k;
+      c.fillStyle = "#2e3138"; c.fillRect(x + 20, 90, 240, 290); c.fillStyle = "#3a3e46"; for (let r = 0; r < 9; r++) c.fillRect(x + 26, 96 + r * 32, 228, 26);
+      c.fillStyle = "#555a64"; for (const [tx2, ty2, tw, th2] of [[300, 120, 8, 60], [330, 110, 30, 8], [380, 130, 6, 50], [410, 118, 22, 22]]) c.fillRect(x + tx2, ty2, tw, th2);
+      c.fillStyle = "#4a4e58"; c.beginPath(); c.moveTo(x + 300, 380); c.quadraticCurveTo(x + 330, 270, x + 400, 260); c.quadraticCurveTo(x + 470, 250, x + 520, 300); c.lineTo(x + 540, 380); c.fill();
+      c.fillStyle = "#1b1030"; ell(c, x + 350, 382, 24, 14); c.fill(); ell(c, x + 500, 382, 24, 14); c.fill();
+    }
+    c.fillStyle = "#1c1e24"; c.fillRect(0, 380, W, 100);
+    for (let kk = Math.floor(cam / (12 * T)) - 1; kk < Math.floor(cam / (12 * T)) + 4; kk++) {
+      const x = kk * 12 * T - cam;
+      c.fillStyle = "#3a3e46"; c.fillRect(x, 0, 6, 40); c.fillStyle = "#e8e8c8"; c.fillRect(x - 30, 40, 66, 8);
+      c.fillStyle = "rgba(255,255,220,.06)"; c.beginPath(); c.moveTo(x - 30, 48); c.lineTo(x + 36, 48); c.lineTo(x + 90, 380); c.lineTo(x - 84, 380); c.fill();
+    }
+  } else if (th === "lib") {
+    // tall shelves of books, a reading lamp, the odd portrait
+    const k = cam * 0.5, sp = 180;
+    for (let i = Math.floor(k / sp) - 1; i < Math.floor(k / sp) + 7; i++) {
+      const x = i * sp - k;
+      c.fillStyle = "#24140a"; c.fillRect(x, 60, 150, 320);
+      for (let r = 0; r < 6; r++) {
+        c.fillStyle = "#3a2212"; c.fillRect(x, 60 + r * 53 + 47, 150, 6);
+        for (let b = 0; b < 12; b++) { const h2 = 30 + ((i * 7 + r * 3 + b * 5) % 4) * 4; c.fillStyle = ["#6a2a2a", "#2a4a6a", "#4a6a2a", "#6a5a2a", "#4a2a5a"][(i + r + b) % 5]; c.fillRect(x + 6 + b * 12, 60 + r * 53 + 47 - h2, 10, h2); }
+      }
+    }
+    c.fillStyle = "#1a0e08"; c.fillRect(0, 380, W, 100);
+    for (let kk = Math.floor(cam / (10 * T)) - 1; kk < Math.floor(cam / (10 * T)) + 5; kk++) {
+      const x = kk * 10 * T + 5 * T - cam, on = !(G.zoom.st === "warn" && Math.random() < 0.5);
+      c.fillStyle = "#3a2a1a"; c.fillRect(x - 2, 60, 4, 50);
+      c.fillStyle = on ? "#9adf8a" : "#3a4a2a"; c.beginPath(); c.moveTo(x - 18, 120); c.lineTo(x + 18, 120); c.lineTo(x + 10, 104); c.lineTo(x - 10, 104); c.fill();
+      if (on) { const lg = c.createRadialGradient(x, 124, 6, x, 124, 80); lg.addColorStop(0, "rgba(200,255,180,.2)"); lg.addColorStop(1, "rgba(200,255,180,0)"); c.fillStyle = lg; ell(c, x, 124, 80, 80); c.fill(); }
+    }
+  } else if (th === "green") {
+    // glass panes with the moon outside, hanging pots
+    c.fillStyle = "#fff6c9"; ell(c, 720 - cam * 0.03, 110, 40, 40); c.fill();
+    c.strokeStyle = "rgba(180,255,220,.16)"; c.lineWidth = 4;
+    const off = (cam * 0.3) % 120;
+    for (let x = -off; x < W + 120; x += 120) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 380); c.stroke(); }
+    for (let y = 40; y < 380; y += 90) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    const k = cam * 0.45, sp = 260;
+    for (let i = Math.floor(k / sp) - 1; i < Math.floor(k / sp) + 5; i++) {
+      const x = i * sp - k;
+      c.strokeStyle = "#2a3a2a"; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 60, 0); c.lineTo(x + 60, 70); c.stroke();
+      c.fillStyle = "#a0583a"; c.beginPath(); c.moveTo(x + 44, 70); c.lineTo(x + 76, 70); c.lineTo(x + 70, 92); c.lineTo(x + 50, 92); c.fill();
+      c.fillStyle = "#2e7a3a"; for (let v = 0; v < 4; v++) { ell(c, x + 48 + v * 8, 98 + v * 10, 6, 9); c.fill(); }
+      c.fillStyle = "#1e4a2a"; for (let l = 0; l < 6; l++) { ell(c, x + 150 + l * 16, 360 - (l % 3) * 30, 14, 40, 0.3 * (l % 2 ? 1 : -1)); c.fill(); }
+    }
+    c.fillStyle = "#0a1a12"; c.fillRect(0, 380, W, 100);
+  } else if (th === "boiler") {
+    // brick wall, pipes, gauges and the furnace glow
+    c.fillStyle = "rgba(0,0,0,.25)";
+    for (let y = 20; y < 480; y += 24) for (let x = ((y / 24) % 2) * 24; x < W; x += 48) c.fillRect(x, y, 44, 2), c.fillRect(x, y, 2, 24);
+    c.fillStyle = "#4a4a52"; c.fillRect(0, 60, W, 16); c.fillRect(0, 100, W, 10);
+    for (const x of [120, 400, 700, 860]) { c.fillRect(x, 60, 14, 320); c.fillStyle = "#6a6a74"; c.fillRect(x - 4, 200, 22, 8); c.fillStyle = "#4a4a52"; }
+    for (const [x, y] of [[260, 150], [560, 140], [780, 170]]) {
+      c.fillStyle = "#c9a24a"; ell(c, x, y, 20, 20); c.fill(); c.fillStyle = "#f2efe6"; ell(c, x, y, 15, 15); c.fill();
+      c.strokeStyle = "#c33"; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, y); const a = -2.2 + Math.sin(G.t * 3 + x) * 0.8 + (G.boss && G.boss.st === "vent" ? 2 : 0); c.lineTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12); c.stroke();
+    }
+    const gl = 0.25 + 0.1 * Math.sin(G.t * 7);
+    const fg = c.createLinearGradient(0, 300, 0, 480); fg.addColorStop(0, "rgba(255,120,40,0)"); fg.addColorStop(1, `rgba(255,120,40,${gl})`); c.fillStyle = fg; c.fillRect(0, 300, W, 180);
   } else if (th === "attic") {
     c.fillStyle = "#1e1428";
     for (let x = 0; x < W; x += 120) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 60, 0); c.lineTo(x + 30, 60); c.fill(); }
@@ -1032,7 +1247,7 @@ function drawTile(c, ch, x, y, tx, ty, th) {
   const b = G.bumps.get(tx + "," + ty); if (b) y -= Math.sin((b / 0.16) * Math.PI) * 8;
   if (ch === "#") {
     const exposed = !SOLID.has(tileAt(tx, ty - 1)) && ty > 0;
-    if (th === "hall" && ty <= 1) { c.fillStyle = "#2a160c"; c.fillRect(x, y, T, T); c.fillStyle = "#3d2214"; c.fillRect(x, y + (ty === 1 ? T - 6 : 0), T, 6); return; }
+    if ((th === "hall" || th === "lib") && ty <= 1) { c.fillStyle = "#2a160c"; c.fillRect(x, y, T, T); c.fillStyle = "#3d2214"; c.fillRect(x, y + (ty === 1 ? T - 6 : 0), T, 6); return; }
     c.fillStyle = P.ground; c.fillRect(x, y, T, T);
     c.fillStyle = "rgba(0,0,0,.15)"; if ((tx + ty) % 2) c.fillRect(x + 6, y + 10, 6, 4);
     if (th === "kitchen" && exposed) {
@@ -1054,7 +1269,7 @@ function drawTile(c, ch, x, y, tx, ty, th) {
     if (th === "yard") {
       c.fillStyle = "#7d8597"; c.fillRect(x + 1, y, T - 2, T); c.fillStyle = "#9aa3b5"; c.fillRect(x + 3, y + 2, T - 8, T - 6);
       if (!SOLID.has(tileAt(tx, ty - 1))) { c.fillStyle = "#9aa3b5"; c.beginPath(); c.arc(x + T / 2, y + 4, 13, Math.PI, 0); c.fill(); c.fillStyle = "#6a7184"; c.font = "bold 10px sans-serif"; c.textAlign = "center"; c.fillText("RIP", x + T / 2, y + 12); }
-    } else if (th === "hall") {
+    } else if (th === "hall" || th === "lib") {
       c.fillStyle = "#3a200f"; c.fillRect(x, y, T, T); c.fillStyle = "#24130a"; c.fillRect(x + 3, y + 3, T - 6, T - 6);
       const cols = ["#b33", "#3a7", "#36b", "#ca3", "#a5c"];
       for (let i = 0; i < 4; i++) { c.fillStyle = cols[(tx * 3 + ty + i) % 5]; c.fillRect(x + 4 + i * 6, y + 6 + ((i + tx) % 3) * 2, 5, T - 10 - ((i + tx) % 3) * 2); }
@@ -1070,6 +1285,15 @@ function drawTile(c, ch, x, y, tx, ty, th) {
       c.fillStyle = "#6a2a1e"; c.fillRect(x, y, T, T); c.fillStyle = "#9a4a34";
       for (let r = 0; r < 3; r++) for (let i = 0; i < 2; i++) c.fillRect(x + 1 + i * 15 - (r % 2) * 7, y + 1 + r * 10, 13, 8);
       if (!SOLID.has(tileAt(tx, ty - 1))) { c.fillStyle = "#3a2a2a"; c.fillRect(x - 2, y, T + 4, 6); }
+    } else if (th === "garage") {
+      c.fillStyle = "#8a5a2a"; c.fillRect(x + 1, y + 1, T - 2, T - 2); c.fillStyle = "#b07a40"; c.fillRect(x + 3, y + 3, T - 6, T - 6);
+      c.fillStyle = "#d8c08a"; c.fillRect(x + T / 2 - 3, y + 1, 6, T - 2);
+    } else if (th === "green") {
+      c.fillStyle = "#8a4428"; c.fillRect(x + 2, y, T - 4, T); c.fillStyle = "#b0603a"; c.fillRect(x + 4, y + 2, T - 8, T - 6);
+      if (!SOLID.has(tileAt(tx, ty - 1))) { c.fillStyle = "#c8704a"; c.fillRect(x, y, T, 6); c.fillStyle = "#3f9a46"; ell(c, x + 9, y - 3, 6, 5); c.fill(); ell(c, x + 20, y - 4, 7, 6); c.fill(); }
+    } else if (th === "boiler") {
+      c.fillStyle = "#5a2a1e"; c.fillRect(x, y, T, T); c.fillStyle = "#7a3a2a";
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 2; i++) c.fillRect(x + 1 + i * 15 - (r % 2) * 7, y + 1 + r * 10, 13, 8);
     } else if (th === "attic") {
       c.fillStyle = "#4a3222"; c.fillRect(x, y, T, T); c.strokeStyle = "#2e1e14"; c.lineWidth = 2; c.strokeRect(x + 1, y + 1, T - 2, T - 2);
       c.beginPath(); c.moveTo(x, y); c.lineTo(x + T, y + T); c.stroke();
@@ -1090,7 +1314,7 @@ function drawTile(c, ch, x, y, tx, ty, th) {
     c.fillStyle = "#7a5636"; rr(c, x + 1, y + 1, T - 2, T - 2, 4); c.fill(); c.fillStyle = "#5a3d24";
     for (const [a, d] of [[5, 5], [T - 8, 5], [5, T - 8], [T - 8, T - 8]]) c.fillRect(x + a, y + d, 3, 3);
   } else if (ch === "=") {
-    if (th === "hall") {
+    if (th === "hall" || th === "lib") {
       c.fillStyle = "#7a4a28"; c.fillRect(x, y, T, 8); c.fillStyle = "#5a3418"; c.fillRect(x, y + 8, T, 3);
       const L = tileAt(tx - 1, ty) !== "=", R = tileAt(tx + 1, ty) !== "=";
       if (L) c.fillRect(x + 3, y + 8, 5, 16 * T - y - 8 + (y - ty * T));
@@ -1109,6 +1333,11 @@ function drawTile(c, ch, x, y, tx, ty, th) {
       if (tileAt(tx - 1, ty) !== "=" || tileAt(tx + 1, ty) !== "=") { c.beginPath(); const bx = tileAt(tx - 1, ty) !== "=" ? x + 6 : x + T - 6; c.moveTo(bx, y + 7); c.lineTo(bx, y + 18); c.lineTo(bx + (tileAt(tx - 1, ty) !== "=" ? 10 : -10), y + 7); c.fill(); }
     }
   } else if (ch === "^") {
+    if (th === "green") { // thorny brambles
+      c.strokeStyle = "#2e5a22"; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y + T - 4); c.quadraticCurveTo(x + 15, y + 8, x + T, y + T - 4); c.stroke();
+      c.fillStyle = "#d8e0b0"; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(x + 4 + i * 10, y + 22 - (i % 2) * 6); c.lineTo(x + 8 + i * 10, y + 10 - (i % 2) * 6); c.lineTo(x + 10 + i * 10, y + 22 - (i % 2) * 6); c.fill(); }
+      return;
+    }
     c.fillStyle = "#c8ccd8";
     for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(x + i * 10, y + T); c.lineTo(x + i * 10 + 5, y + 12); c.lineTo(x + i * 10 + 10, y + T); c.fill(); }
   } else if (ch === "C") {
@@ -1131,6 +1360,12 @@ function drawTile(c, ch, x, y, tx, ty, th) {
     c.fillStyle = "#e9c46a"; rr(c, x + 8, y + 4, 2 * T - 16, 18, 4); c.fill();
     c.fillStyle = "#3a200f"; c.font = "bold 13px 'Trebuchet MS',sans-serif"; c.textAlign = "center"; c.fillText("EXIT", x + T, y + 17);
     c.fillStyle = "#ffd36b"; ell(c, x + 2 * T - 10, y + 50, 4, 4); c.fill();
+    if (G.def.key && !G.hasKey) { // padlocked until someone has the key
+      c.strokeStyle = "#9aa0aa"; c.lineWidth = 5; c.beginPath(); c.arc(x + T, y + 44, 11, Math.PI, 0); c.stroke();
+      c.fillStyle = "#c9a24a"; rr(c, x + T - 15, y + 44, 30, 26, 5); c.fill(); c.strokeStyle = "#6b4a1f"; c.lineWidth = 2; c.stroke();
+      c.fillStyle = "#3a200f"; ell(c, x + T, y + 54, 4, 4); c.fill(); c.fillRect(x + T - 2, y + 54, 4, 9);
+      return;
+    }
     const a = 0.3 + 0.2 * Math.sin(G.t * 3); c.fillStyle = `rgba(255,230,140,${a})`; c.fillRect(x + 4, y + 3 * T - 6, 2 * T - 8, 6);
   }
 }
@@ -1204,6 +1439,14 @@ function drawEnt(c, e) {
   c.restore();
 }
 
+function drawKey(c, x, y, s, col = "#ffd23f") {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.strokeStyle = "#6b4a1f"; c.lineWidth = 1.5; c.fillStyle = col;
+  ell(c, -5, 0, 5.5, 5.5); c.fill(); c.stroke();
+  c.fillRect(0, -1.6, 12, 3.2); c.fillRect(8, 1, 2.6, 4.5); c.fillRect(4, 1, 2.6, 3.5);
+  c.fillStyle = "#6b4a1f"; ell(c, -5, 0, 2, 2); c.fill();
+  c.restore();
+}
 function drawItem(c, it) {
   const x = it.x - G.cam;
   if (x < -100 || x > W + 100) return;
@@ -1213,6 +1456,11 @@ function drawItem(c, it) {
     c.fillStyle = "#6b4a1f"; c.fillRect(x + 5, it.y, 10, 3); c.fillRect(x + 8, it.y - 4, 4, 4);
     c.fillStyle = "#ffd75a"; rr(c, x + 3, it.y + 3, 14, 16, 3); c.fill(); c.strokeStyle = "#6b4a1f"; c.lineWidth = 2; c.stroke();
     c.fillStyle = "#fff6c9"; ell(c, x + 10, it.y + 11, 3, 4); c.fill();
+  } else if (it.t === "key") {
+    const bob = Math.sin(G.t * 3) * 3, y = it.y + bob;
+    const gl = c.createRadialGradient(x + 12, y + 11, 2, x + 12, y + 11, 34); gl.addColorStop(0, "rgba(255,220,90,.55)"); gl.addColorStop(1, "rgba(255,220,90,0)");
+    c.fillStyle = gl; ell(c, x + 12, y + 11, 34, 34); c.fill();
+    drawKey(c, x + 12, y + 11, 1.4);
   } else if (it.t === "cp") {
     c.fillStyle = "#2a2a3a"; c.fillRect(x + 8, it.y + 14, 4, 56);
     c.fillStyle = "#2a2a3a"; c.fillRect(x + 2, it.y + 66, 16, 4);
@@ -1239,8 +1487,52 @@ function drawItem(c, it) {
   }
 }
 
+function drawBoiler(c) {
+  const B = G.boss, x = B.x - G.cam, y = B.y;
+  if (B.inv > 0 && Math.floor(B.inv * 20) % 2 && B.st !== "dead") return;
+  c.save(); c.translate(x + B.w / 2, y);
+  if (B.st === "dead") { c.translate(0, B.h / 2); c.rotate(B.t * 4); c.translate(0, -B.h / 2); }
+  let sx = 1, sy = 1;
+  if (B.st === "crouch") { sx = 1.12; sy = 0.86; } else if (B.st === "hop") { sx = 0.92; sy = 1.08; }
+  if (B.st === "vent") c.translate(Math.sin(B.t * 60) * 3, 0);
+  c.translate(0, B.h); c.scale(sx, sy); c.translate(0, -B.h);
+  const walk = B.st === "walk" ? Math.sin(B.t * 10) * 4 : 0, hot = B.st === "vent" || B.st === "open";
+  // stubby iron legs
+  c.fillStyle = "#2a2226"; rr(c, -44 + walk, B.h - 16, 26, 16, 5); c.fill(); rr(c, 18 - walk, B.h - 16, 26, 16, 5); c.fill();
+  // tank body
+  c.fillStyle = hot ? "#8a3a2e" : "#6a3a34"; rr(c, -56, 16, 112, B.h - 28, 22); c.fill();
+  c.strokeStyle = "#2a1a1a"; c.lineWidth = 3; c.stroke();
+  c.fillStyle = "rgba(255,255,255,.1)"; rr(c, -48, 24, 18, B.h - 50, 9); c.fill();
+  c.fillStyle = "#3a2a2a"; c.fillRect(-56, 44, 112, 6); c.fillRect(-56, B.h - 34, 112, 6);
+  c.fillStyle = "#c9a24a"; for (let i = 0; i < 8; i++) { ell(c, -50 + i * 14.3, 47, 2, 2); c.fill(); }
+  // gauge eyes with needle pupils
+  for (const s of [-1, 1]) {
+    const ex = s * 20 + B.face * 4;
+    c.fillStyle = "#c9a24a"; ell(c, ex, 34, 13, 13); c.fill();
+    c.fillStyle = B.st === "dead" ? "#ddd" : "#f2efe6"; ell(c, ex, 34, 10, 10); c.fill();
+    if (B.st === "dead" || B.inv > 0) { c.fillStyle = "#1b1030"; c.font = "bold 16px sans-serif"; c.textAlign = "center"; c.fillText("x", ex, 40); }
+    else { const a = hot ? -0.4 + Math.sin(G.t * 30) * 0.4 : (B.face > 0 ? -0.6 : -2.5); c.strokeStyle = "#c33"; c.lineWidth = 3; c.beginPath(); c.moveTo(ex, 34); c.lineTo(ex + Math.cos(a) * 8, 34 + Math.sin(a) * 8); c.stroke(); }
+  }
+  c.strokeStyle = "#2a1a1a"; c.lineWidth = 4; c.beginPath(); c.moveTo(-34, 18); c.lineTo(-10, 24); c.moveTo(34, 18); c.lineTo(10, 24); c.stroke();
+  // furnace mouth
+  const fl = 0.6 + 0.4 * Math.sin(G.t * 20);
+  c.fillStyle = "#1a0a08"; rr(c, -30, 58, 60, 30, 8); c.fill();
+  c.fillStyle = `rgba(255,${120 + fl * 80},40,${0.7 + fl * 0.3})`; rr(c, -26, 64, 52, 20, 6); c.fill();
+  c.strokeStyle = "#2a1a1a"; c.lineWidth = 3; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(-18 + i * 12, 60); c.lineTo(-18 + i * 12, 86); c.stroke(); }
+  // chimney and lid
+  c.fillStyle = "#4a4048"; c.fillRect(-16, 2, 32, 18);
+  if (B.lid > 0) {
+    const gl = c.createRadialGradient(0, 2, 2, 0, 2, 30); gl.addColorStop(0, "rgba(255,230,120,.95)"); gl.addColorStop(1, "rgba(255,120,40,0)");
+    c.fillStyle = gl; ell(c, 0, 2, 30, 18); c.fill();
+    c.fillStyle = "#ffe066"; ell(c, 0, 3, 13, 4); c.fill();
+  }
+  c.save(); c.translate(18, 0); c.rotate(-B.lid * 2.2); c.fillStyle = "#2a2226"; rr(c, -38, -8, 40, 10, 4); c.fill(); c.fillRect(-22, -14, 8, 6); c.restore();
+  if (B.st === "open" && Math.sin(G.t * 10) > 0) { c.fillStyle = "#ffe066"; c.font = "bold 26px 'Trebuchet MS',sans-serif"; c.textAlign = "center"; c.fillText("▼", 0, -24); }
+  c.restore();
+}
 function drawBoss(c) {
   const B = G.boss; if (!B) return;
+  if (B.kind === "boiler") return drawBoiler(c);
   const x = B.x - G.cam, y = B.y;
   if (B.st === "aim" || B.st === "slam") {
     const k = B.st === "slam" ? 1 : Math.min(1, B.t / 1.3);
@@ -1290,6 +1582,24 @@ function drawZoomer(c) {
   const z = G.zoom; if (z.st !== "go") return;
   const x = z.x - G.cam;
   c.save();
+  if (G.def.zoomer === 2) { // the Library rush: a whirlwind of flapping books with one big yellow eye
+    for (let i = 0; i < 12; i++) { c.fillStyle = `rgba(40,90,60,${0.05 + i * 0.02})`; ell(c, x + 200 - i * 14, 270 + Math.sin(G.t * 26 + i) * 22, 60, 200 - i * 4); c.fill(); }
+    const g2 = c.createRadialGradient(x, 270, 20, x, 270, 180); g2.addColorStop(0, "#123a24"); g2.addColorStop(1, "rgba(18,58,36,0)");
+    c.fillStyle = g2; ell(c, x, 270, 180, 260); c.fill();
+    for (let i = 0; i < 18; i++) {
+      const a = G.t * 7 + i * 0.35, r = 60 + (i % 5) * 22, bx = x + Math.cos(a) * r * 0.8, by = 270 + Math.sin(a) * r * 1.6, f = Math.sin(G.t * 30 + i) * 0.8;
+      c.save(); c.translate(bx, by); c.rotate(a);
+      c.fillStyle = ["#7a2a2a", "#2a4a7a", "#5a7a2a", "#7a6a2a"][i % 4]; c.fillRect(-9, -6, 18, 12);
+      c.fillStyle = "#f2efe6"; c.save(); c.scale(1, f); c.fillRect(-8, -12, 16, 12); c.restore();
+      c.restore();
+    }
+    c.fillStyle = "#0e2a1a"; ell(c, x, 270, 80, 170); c.fill();
+    c.fillStyle = "#ffe066"; ell(c, x - 16, 230, 40, 34); c.fill();
+    c.fillStyle = "#1b1030"; ell(c, x - 30 + Math.sin(G.t * 40) * 3, 232, 12, 18); c.fill();
+    c.strokeStyle = "#f2efe6"; c.lineWidth = 6; c.beginPath();
+    for (let i = 0; i <= 8; i++) c.lineTo(x - 60 + i * 12, 310 + (i % 2 ? 14 : 0)); c.stroke();
+    c.restore(); return;
+  }
   for (let i = 0; i < 14; i++) { c.fillStyle = `rgba(90,30,140,${0.05 + i * 0.02})`; ell(c, x - 220 + i * 14, 270 + Math.sin(G.t * 30 + i) * 20, 60, 200 - i * 4); c.fill(); }
   const g = c.createRadialGradient(x, 270, 20, x, 270, 170); g.addColorStop(0, "#3a0a5a"); g.addColorStop(1, "rgba(58,10,90,0)");
   c.fillStyle = g; ell(c, x, 270, 170, 260); c.fill();
@@ -1314,31 +1624,41 @@ function drawHUD(c) {
   if (G.banner > 0) {
     const a = Math.min(1, G.banner);
     c.globalAlpha = a; c.fillStyle = "rgba(13,8,32,.75)"; rr(c, W / 2 - 220, 150, 440, 90, 20); c.fill();
-    c.fillStyle = "#ffcc33"; c.textAlign = "center"; c.font = "bold 20px 'Trebuchet MS',sans-serif"; c.fillText((G.li >= 4 ? "CHAPTER 2 · " : "") + "DOOR " + (G.li + 1), W / 2, 182);
+    c.fillStyle = "#ffcc33"; c.textAlign = "center"; c.font = "bold 20px 'Trebuchet MS',sans-serif"; c.fillText((chapterOf(G.li) > 0 ? CHAPTERS[chapterOf(G.li)].name.toUpperCase() + " · " : "") + "DOOR " + (G.li + 1), W / 2, 182);
     c.fillStyle = "#fff"; c.font = "bold 34px 'Trebuchet MS',sans-serif"; c.fillText(G.def.name, W / 2, 222); c.globalAlpha = 1;
   }
-  const B = G.boss;
+  if (G.def.key) { // the key slot, between the two player cards
+    c.fillStyle = "rgba(13,8,32,.65)"; rr(c, 204, 12, 60, 50, 14); c.fill();
+    if (G.hasKey) drawKey(c, 232, 37, 1.6); else { c.globalAlpha = 0.35; drawKey(c, 232, 37, 1.6, "#556"); c.globalAlpha = 1; }
+  }
+  const msg = (t, col = "#ffe9a0") => { c.font = "bold 22px 'Trebuchet MS',sans-serif"; const w = c.measureText(t).width + 40; c.fillStyle = "rgba(13,8,32,.78)"; rr(c, W / 2 - w / 2, 120, w, 44, 14); c.fill(); c.fillStyle = col; c.textAlign = "center"; c.fillText(t, W / 2, 150); };
+  if (G.keyMsg > 0) msg("You got the KEY! The exit is open!");
+  else if (G.lockMsg > 0) msg("Locked! Find the key first.", "#ff9a9a");
+  const B = G.boss, BOSS = B && (B.kind === "boiler" ? "THE BIG BOILER" : B.ret ? "THE RETURN OF THE LANDLORD" : "THE LANDLORD");
   if (B && B.st !== "intro" && B.st !== "dead") {
     c.fillStyle = "rgba(13,8,32,.7)"; rr(c, W / 2 - 160, 72, 320, 34, 12); c.fill();
-    c.fillStyle = "#fff"; c.font = "bold 14px 'Trebuchet MS',sans-serif"; c.textAlign = "center"; c.fillText(B.ret ? "THE RETURN OF THE LANDLORD" : "THE LANDLORD", W / 2, 88);
+    c.fillStyle = "#fff"; c.font = "bold 14px 'Trebuchet MS',sans-serif"; c.textAlign = "center"; c.fillText(BOSS, W / 2, 88);
     c.fillStyle = "#3a2a5a"; c.fillRect(W / 2 - 140, 93, 280, 8); c.fillStyle = "#ff5fa8"; c.fillRect(W / 2 - 140, 93, 280 * Math.max(0, B.hp) / B.max, 8);
   }
   if (B && B.st === "intro" && B.t > 0.5) {
-    c.fillStyle = "#fff"; const iw = B.ret ? 480 : 400; rr(c, W / 2 - iw / 2, 250, iw, 50, 14); c.fill();
-    c.fillStyle = "#1b1030"; c.font = "bold 20px 'Trebuchet MS',sans-serif"; c.textAlign = "center"; c.fillText(B.ret ? "\"I'm BACK! And this time it's MY roof!\"" : "\"Who's been stomping in MY house?!\"", W / 2, 282);
+    const q = B.kind === "boiler" ? "\"Who let the COLD in?! This is MY boiler room!\"" : B.ret ? "\"I'm BACK! And this time it's MY roof!\"" : "\"Who's been stomping in MY house?!\"";
+    c.font = "bold 20px 'Trebuchet MS',sans-serif"; const iw = c.measureText(q).width + 50;
+    c.fillStyle = "#fff"; rr(c, W / 2 - iw / 2, 250, iw, 50, 14); c.fill();
+    c.fillStyle = "#1b1030"; c.textAlign = "center"; c.fillText(q, W / 2, 282);
   }
-  if (B && B.st === "float" && B.hp === B.max && G.t < 12) {
-    c.fillStyle = "rgba(13,8,32,.7)"; rr(c, W / 2 - 230, 448, 460, 34, 12); c.fill();
-    c.fillStyle = "#ffe9a0"; c.font = "bold 16px 'Trebuchet MS',sans-serif"; c.textAlign = "center"; c.fillText(B.ret ? "Jump on his hat when he swoops low. Dodge his keys!" : "When he swoops down low, jump on his hat!", W / 2, 470);
+  const hy = B && B.kind === "boiler" ? 116 : 448; // the Boiler stands on the floor, so its hints go up top
+  if (B && (B.st === "float" || B.st === "walk") && B.hp === B.max && G.t < 14) {
+    c.fillStyle = "rgba(13,8,32,.7)"; rr(c, W / 2 - 230, hy, 460, 34, 12); c.fill();
+    c.fillStyle = "#ffe9a0"; c.font = "bold 16px 'Trebuchet MS',sans-serif"; c.textAlign = "center"; c.fillText(B.kind === "boiler" ? "When his lid pops open, stomp him! Dodge the embers." : B.ret ? "Jump on his hat when he swoops low. Dodge his keys!" : "When he swoops down low, jump on his hat!", W / 2, hy + 22);
   }
   if (B && B.p2 > 0 && B.st !== "dead") {
-    c.fillStyle = "rgba(13,8,32,.7)"; rr(c, W / 2 - 230, 448, 460, 34, 12); c.fill();
-    c.fillStyle = "#ffe9a0"; c.font = "bold 16px 'Trebuchet MS',sans-serif"; c.textAlign = "center"; c.fillText("He's slamming! Jump the waves, then stomp him!", W / 2, 470);
+    c.fillStyle = "rgba(13,8,32,.7)"; rr(c, W / 2 - 230, hy, 460, 34, 12); c.fill();
+    c.fillStyle = "#ffe9a0"; c.font = "bold 16px 'Trebuchet MS',sans-serif"; c.textAlign = "center"; c.fillText(B.kind === "boiler" ? "He's hopping twice now! Jump the waves, then stomp!" : "He's slamming! Jump the waves, then stomp him!", W / 2, hy + 22);
   }
   if (G.zoom.st === "warn") {
     const pulse = 0.6 + 0.4 * Math.sin(G.t * 14);
     c.globalAlpha = pulse; c.fillStyle = "#ff4060"; c.font = "bold 54px 'Trebuchet MS',sans-serif"; c.textAlign = "center";
-    c.fillText("HIDE!", W / 2, 150); c.font = "bold 20px 'Trebuchet MS',sans-serif"; c.fillStyle = "#fff"; c.fillText("Get in a closet: press down", W / 2, 180); c.globalAlpha = 1;
+    c.fillText("HIDE!", W / 2, 150); c.font = "bold 20px 'Trebuchet MS',sans-serif"; c.fillStyle = "#fff"; c.fillText(G.def.theme === "lib" ? "Get in a cupboard: press down" : "Get in a closet: press down", W / 2, 180); c.globalAlpha = 1;
   }
 }
 
@@ -1384,7 +1704,10 @@ function render() {
   drawBoss(c);
   for (const s of G.shots) {
     const x = s.x - G.cam;
-    if (s.t === "key") {
+    if (s.t === "ember") {
+      c.fillStyle = "rgba(255,140,40,.35)"; ell(c, x + 8, s.y + 8, 14, 14); c.fill();
+      c.fillStyle = "#ff8a1f"; ell(c, x + 8, s.y + 8, 8, 8); c.fill(); c.fillStyle = "#ffe066"; ell(c, x + 7, s.y + 7, 4, 4); c.fill();
+    } else if (s.t === "key") {
       c.save(); c.translate(x + 8, s.y + 8); c.rotate(s.spin);
       c.strokeStyle = "#e9c46a"; c.lineWidth = 3; ell(c, -5, 0, 4.5, 4.5); c.stroke();
       c.fillStyle = "#e9c46a"; c.fillRect(-1, -1.5, 12, 3); c.fillRect(7, 1, 2.5, 5); c.fillRect(3, 1, 2.5, 4);
@@ -1465,7 +1788,10 @@ function buildPick() {
 let chap = 0;
 const chapOpen = k => CHAPTERS[k].doors[0] < save.open || (TEST && Q.has("all"));
 function buildDoors(k) {
-  if (k === undefined) k = G ? (G.li >= 4 || (G.li === 3 && G.finished) ? 1 : 0) : (chapOpen(1) && !save.cleared.includes(7) ? 1 : 0);
+  if (k === undefined) {
+    if (G) { k = chapterOf(G.li); if (G.def.boss && G.finished && k + 1 < CHAPTERS.length) k++; }
+    else { k = 0; CHAPTERS.forEach((C, j) => { if (chapOpen(j)) k = j; }); }
+  }
   chap = chapOpen(k) ? k : 0;
   const tabs = $("chapList"); tabs.innerHTML = "";
   CHAPTERS.forEach((C, j) => {
@@ -1493,9 +1819,9 @@ function toMenu(id) { mode = "menu"; $("hudBtns").hidden = true; showOnly(id); }
 function showDone() {
   mode = "done"; $("hudBtns").hidden = true;
   const boss = G.def.boss, lastLvl = G.li === LEVELS.length - 1, next = LEVELS[G.li + 1];
-  $("doneTitle").textContent = G.def.ret ? "You beat the Return of the Landlord!" : boss ? "You beat the Landlord!" : `Door ${G.li + 1} cleared!`;
+  $("doneTitle").textContent = G.def.kind === "boiler" ? "You beat the Big Boiler!" : G.def.ret ? "You beat the Return of the Landlord!" : boss ? "You beat the Landlord!" : `Door ${G.li + 1} cleared!`;
   $("doneSub").textContent = lastLvl ? "Stomp House is yours for good. Nice teamwork!"
-    : boss ? `Chapter 2 is open! Next up: Door ${G.li + 2}, ${next.name}` : `Next up: Door ${G.li + 2}, ${next.name}`;
+    : boss ? `${CHAPTERS[chapterOf(G.li + 1)].name} is open! Next up: Door ${G.li + 2}, ${next.name}` : `Next up: Door ${G.li + 2}, ${next.name}`;
   const top = Math.max(...players.map(p => p.candy));
   const t = $("tally"); t.innerHTML = "";
   players.forEach(p => {
